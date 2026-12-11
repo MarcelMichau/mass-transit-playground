@@ -1,6 +1,7 @@
 ﻿using System.Net.Http.Json;
 using FluentAssertions;
 using MassTransit;
+using MassTransit.Serialization;
 using MassTransit.Testing;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
@@ -98,8 +99,13 @@ public class MassTransitTests : IDisposable
 
         var weatherGuid = await RequestForecast(client, location);
 
-        (await harness.Published.Any<WeatherForecastRequestMessage>(m =>
-            m.Context.Message.Id == weatherGuid)).Should().BeTrue();
+        // The v8 bus outbox forwards the serialized publish through the transport's send pipeline.
+        var assertDelivered = async () =>
+        {
+            (await harness.Sent.Any<SerializedMessageBody>(m =>
+                m.Exception is null && IsForecastRequest(m.Context, weatherGuid))).Should().BeTrue();
+        };
+        await assertDelivered.Should().NotThrowAfterAsync(TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(1));
 
         (await harness.Consumed.Any<WeatherForecastRequestMessage>(m =>
             m.Context.Message.Id == weatherGuid)).Should().BeFalse();
@@ -108,6 +114,15 @@ public class MassTransitTests : IDisposable
 
         weatherForecast!.Location.Should().Be(location);
         weatherForecast.Summary.Should().BeNull();
+    }
+
+    private static bool IsForecastRequest(SendContext<SerializedMessageBody> context, Guid weatherGuid)
+    {
+        var body = context.Serializer.GetMessageBody(context);
+        var deserializer = context.Serialization.GetMessageDeserializer(context.Serializer.ContentType);
+        var message = deserializer.Deserialize(body, context.Headers, context.DestinationAddress);
+
+        return message.TryGetMessage<WeatherForecastRequestMessage>(out var request) && request.Id == weatherGuid;
     }
 
     private static async Task<Guid> RequestForecast(HttpClient client, string location)
