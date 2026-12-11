@@ -9,6 +9,10 @@ updates:
     directory: "/" # Location of package manifests
     schedule:
       interval: "weekly"
+    ignore:
+      # MassTransit 9 and later require a commercial licence.
+      - dependency-name: "MassTransit*"
+        update-types: ["version-update:semver-major"]
     groups:
       nuget-dependencies:
         patterns:
