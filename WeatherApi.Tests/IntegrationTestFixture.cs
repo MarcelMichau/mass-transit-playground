@@ -24,10 +24,9 @@ namespace WeatherApi.Tests;
 /// </remarks>
 public sealed class IntegrationTestFixture : IAsyncLifetime
 {
-    // Pinned to SQL Server 2022, as Aspire and fake-survey-generator use. The 2025 image (:latest)
-    // intermittently fails to start under load with "Failed to load LSA: 0xc0070102" (a wait timeout).
-    private readonly MsSqlContainer _dbContainer = new MsSqlBuilder()
-        .WithImage("mcr.microsoft.com/mssql/server:2022-latest")
+    // Pin the Azure SQL Database container's multi-architecture index for AMD64 and ARM64 hosts.
+    private readonly MsSqlContainer _dbContainer = new MsSqlBuilder(
+        "mcr.microsoft.com/mssql/azure-sql-db-server@sha256:2d19877a3d2e3fa1bc189a047513649490dde56e01072c41975c8522f1ae5601")
         .Build();
 
     private readonly RabbitMqContainer _rabbitMqContainer = new RabbitMqBuilder()
